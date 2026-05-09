@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Semantic Basis Vectors</title>
+  <style>
+    :root {
+      --bg: #0e0f13;
+      --panel: #1c1e25;
+      --panel-2: #262932;
+      --border: #3a3f4d;
+      --border-strong: #525868;
+      --text: #f5f6fa;
+      --muted: #b0b6c4;
+      --accent: #7aa7ff;
+      --accent-strong: #b3cbff;
+      --danger: #ff7373;
+      --good: #7ee49a;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0; padding: 0;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      font-size: 15px; line-height: 1.45;
+    }
+    main { max-width: 1080px; margin: 0 auto; padding: 24px 18px 80px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 14px; flex-wrap: wrap;
+    }
+    header h1 { margin: 0; font-size: 22px; letter-spacing: -0.01em; color: #fff; }
+    .header-tools { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .layout-toggle {
+      display: inline-flex; border: 1px solid var(--border-strong);
+      border-radius: 8px; overflow: hidden;
+    }
+    .layout-toggle button {
+      border: none; border-radius: 0; padding: 6px 12px;
+      background: var(--panel-2); color: var(--muted);
+      cursor: pointer; font: inherit; font-size: 11px;
+      letter-spacing: 0.06em; text-transform: uppercase;
+    }
+    .layout-toggle button.active {
+      background: var(--accent); color: #07090f; font-weight: 700;
+    }
+    .layout-toggle button:hover:not(.active) { color: var(--text); }
+
+    .model-picker { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .model-picker select, .model-picker button {
+      background: var(--panel-2); border: 1px solid var(--border-strong);
+      color: var(--text); border-radius: 8px; padding: 6px 10px; font: inherit;
+    }
+    .model-picker button { cursor: pointer; }
+    .model-picker button:hover { border-color: var(--accent); }
+    .model-status {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--border-strong); display: inline-block;
+    }
+    .model-status.warming { background: #e69138; box-shadow: 0 0 0 4px rgba(230,145,56,0.18); }
+    .model-status.ready { background: var(--good); box-shadow: 0 0 0 4px rgba(126,228,154,0.18); }
+    .model-status.error { background: var(--danger); }
+
+    .model-loader {
+      background: var(--panel); border: 1px solid var(--accent);
+      border-radius: 12px; padding: 14px 16px; margin-bottom: 14px;
+    }
+    .loader-text { color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    .loader-bar {
+      height: 8px; background: var(--panel-2); border-radius: 999px;
+      overflow: hidden; border: 1px solid var(--border);
+    }
+    .loader-bar-fill {
+      height: 100%; background: var(--accent); width: 0%;
+      transition: width 0.2s ease;
+    }
+    .loader-detail {
+      margin-top: 8px; font-size: 12px; color: var(--muted);
+      font-family: ui-monospace, "SF Mono", monospace;
+    }
+
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    @media (max-width: 720px) { .grid { grid-template-columns: 1fr; } }
+
+    .col {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .field { display: flex; flex-direction: column; gap: 6px; }
+    .label {
+      font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted);
+    }
+    textarea, input[type="text"], input[type="number"], select {
+      background: var(--panel-2); border: 1px solid var(--border);
+      border-radius: 8px; color: var(--text);
+      padding: 9px 11px; font: inherit; outline: none; width: 100%;
+    }
+    textarea:focus, input:focus, select:focus { border-color: var(--accent); }
+    textarea { resize: vertical; min-height: 60px; }
+
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    .pair-row { flex-wrap: nowrap; }
+    .pair-row input { flex: 1 1 0; min-width: 0; }
+    .pair-sep {
+      color: var(--muted); font-size: 16px; font-weight: 700;
+      padding: 0 2px; flex: 0 0 auto;
+    }
+    .basis-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .actions-row { gap: 8px; }
+    .inline {
+      display: inline-flex; align-items: center; gap: 6px;
+      color: var(--muted); font-size: 12px;
+      letter-spacing: 0.04em; text-transform: uppercase;
+    }
+    .inline input { width: 64px; padding: 5px 7px; }
+
+    button {
+      font: inherit; cursor: pointer; border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      padding: 7px 13px; background: var(--panel-2); color: var(--text);
+    }
+    button:hover { border-color: var(--accent); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    button.primary {
+      background: var(--accent); color: #07090f;
+      border-color: var(--accent); font-weight: 700; margin-left: auto;
+    }
+    button.primary:hover { background: var(--accent-strong); border-color: var(--accent-strong); }
+    button.ghost { background: var(--panel-2); color: var(--muted); padding: 7px 12px; font-weight: 700; }
+    button.ghost.small { padding: 5px 10px; font-size: 12px; letter-spacing: 0.04em; text-transform: uppercase; }
+    button.link { background: transparent; border: none; color: var(--accent); padding: 0 6px; font-size: 12px; }
+    button.link:hover { color: var(--accent-strong); text-decoration: underline; }
+
+    .examples {
+      font-size: 12px; color: var(--muted);
+      display: flex; align-items: center; flex-wrap: wrap; gap: 4px;
+    }
+    .saved-row { gap: 6px; }
+    .saved-buttons { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+    .saved-dropdown {
+      background: var(--panel-2); border: 1px solid var(--border);
+      color: var(--text); border-radius: 6px; padding: 3px 6px;
+      font: inherit; font-size: 12px; margin-left: 4px;
+    }
+
+    .chip-list {
+      list-style: none; margin: 8px 0 0; padding: 0;
+      display: flex; flex-direction: column; align-items: stretch;
+      gap: 6px; min-height: 0;
+    }
+    .chip-list:empty { display: none; }
+    .chip {
+      display: flex; align-items: center; gap: 0; width: 100%;
+      background: var(--chip-bg, #2c313c); color: var(--chip-text, #fff);
+      border: 1px solid var(--chip-border, #525868);
+      border-radius: 999px; padding: 5px 6px 5px 14px;
+      font-size: 14px; font-weight: 600; letter-spacing: 0.01em;
+      position: relative;
+    }
+    .chip .pole {
+      outline: none; cursor: text; padding: 1px 6px;
+      border-radius: 4px; white-space: nowrap; text-align: left;
+    }
+    .chip .pole.term { flex: 0 0 auto; min-width: 9ch; }
+    .chip .pole.opposite {
+      flex: 1 1 auto; min-width: 0; font-style: italic;
+      font-weight: 500; opacity: 0.95; white-space: normal;
+      overflow-wrap: anywhere;
+    }
+    .chip .pole:hover { background: rgba(255,255,255,0.10); }
+    .chip .pole:focus { background: rgba(255,255,255,0.18); }
+    .chip .pole.empty:not(:focus)::before {
+      content: attr(data-placeholder);
+      opacity: 0.55; font-style: italic; font-weight: 500;
+    }
+    .chip .pole-sep {
+      flex: 0 0 auto; display: inline-block; padding: 0 2px; margin: 0 8px;
+      opacity: 0.7; font-weight: 700; font-style: normal;
+      border-left: 1px solid rgba(255,255,255,0.45); height: 1em;
+    }
+    .chip button {
+      flex: 0 0 auto; margin-left: 8px;
+      background: transparent; border: none; color: inherit;
+      opacity: 0.75; padding: 0 8px; border-radius: 999px;
+      font-size: 16px; line-height: 1;
+    }
+    .chip button:hover { opacity: 1; color: #fff; }
+
+    .status {
+      margin-top: 16px; padding: 10px 14px; border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: var(--panel); color: var(--text); font-size: 14px;
+    }
+    .status.error { color: #fff; border-color: #8a2a2a; background: #3a1818; }
+    .status.loading { color: var(--accent-strong); border-color: var(--accent); }
+    .hidden { display: none; }
+
+    .results-wrap { margin-top: 16px; }
+    .results-label {
+      font-weight: 700; font-size: 11px; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--muted); margin-bottom: 8px;
+    }
+    .results {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+    }
+    .candidate {
+      background: var(--panel); border: 1px solid var(--border-strong);
+      border-radius: 12px; padding: 12px 14px;
+      display: flex; flex-direction: column; gap: 8px;
+      transition: border-color 0.15s; animation: pop 0.18s ease-out;
+    }
+    .candidate:hover { border-color: var(--accent); }
+    @keyframes pop { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    .candidate-term { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; color: #fff; }
+    .candidate-rationale { color: var(--muted); font-size: 13px; line-height: 1.4; }
+    .candidate-actions { margin-top: auto; }
+    .candidate-actions button { width: 100%; padding: 6px 10px; font-size: 13px; font-weight: 600; }
+
+    .section-divider { border: none; border-top: 1px solid var(--border); margin: 24px 0 4px; }
+    .project-wrap { margin-top: 20px; }
+    .project-row { margin-bottom: 14px; }
+    .project-row input { flex: 1 1 0; min-width: 0; }
+    .project-row button { flex: 0 0 auto; }
+    .projection-results { display: flex; flex-direction: column; gap: 10px; }
+    .projection-results:empty { display: none; }
+    .axis-row {
+      display: grid;
+      grid-template-columns: minmax(160px, 0.9fr) minmax(180px, 2fr) 56px;
+      grid-template-areas: "label track score" "rationale rationale rationale";
+      gap: 6px 14px; align-items: center;
+      background: var(--panel); border: 1px solid var(--border-strong);
+      border-radius: 12px; padding: 12px 14px; animation: pop 0.18s ease-out;
+    }
+    .axis-label {
+      grid-area: label; font-size: 13px; color: var(--text);
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .axis-label .pole-l { font-weight: 700; color: #fff; }
+    .axis-label .pole-r { font-weight: 600; font-style: italic; color: var(--muted); }
+    .axis-label .axis-arrow { color: var(--muted); }
+    .axis-track { grid-area: track; position: relative; height: 22px; display: flex; align-items: center; }
+    .axis-track-line {
+      position: absolute; left: 0; right: 0; height: 4px;
+      background: var(--panel-2); border-radius: 999px;
+      top: 50%; transform: translateY(-50%); border: 1px solid var(--border);
+    }
+    .axis-track-mid {
+      position: absolute; left: 50%; top: 50%; width: 1px; height: 12px;
+      background: var(--border-strong); transform: translate(-50%, -50%);
+    }
+    .axis-marker {
+      position: absolute; top: 50%; width: 14px; height: 14px;
+      border-radius: 50%; background: var(--accent); border: 2px solid #fff;
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 3px rgba(122,167,255,0.18);
+      transition: left 0.25s ease;
+    }
+    .axis-score {
+      grid-area: score; font-variant-numeric: tabular-nums;
+      font-weight: 700; font-size: 14px; text-align: right; color: var(--text);
+    }
+    .axis-score.pos { color: var(--accent-strong); }
+    .axis-score.neg { color: #ffb070; }
+    .axis-score.zero { color: var(--muted); }
+    .axis-rationale { grid-area: rationale; color: var(--muted); font-size: 13px; line-height: 1.4; }
+
+    .prompt-debug { margin-top: 28px; font-size: 12px; color: var(--muted); }
+    .prompt-debug summary { cursor: pointer; letter-spacing: 0.06em; text-transform: uppercase; }
+    .prompt-debug pre {
+      background: var(--panel-2); border: 1px solid var(--border);
+      padding: 12px; border-radius: 8px; white-space: pre-wrap;
+      word-break: break-word; margin-top: 8px; color: var(--text); font-size: 13px;
+    }
+
+    /* Phone-mode layout overrides (force narrow layout on any screen) */
+    body[data-layout="phone"] main { max-width: 480px; padding: 18px 14px 80px; }
+    body[data-layout="phone"] header h1 { font-size: 20px; }
+    body[data-layout="phone"] .grid { grid-template-columns: 1fr; }
+    body[data-layout="phone"] .results { grid-template-columns: 1fr; }
+    body[data-layout="phone"] .axis-row {
+      grid-template-columns: minmax(120px, 1fr) minmax(140px, 1.4fr) 50px;
+    }
+    body[data-layout="phone"] textarea, body[data-layout="phone"] input { font-size: 16px; }
+    body[data-layout="phone"] button { padding: 8px 14px; }
+    body[data-layout="phone"] button.ghost.small { padding: 6px 10px; }
+
+    .footer-note {
+      margin-top: 28px; font-size: 12px; color: var(--muted);
+      line-height: 1.5; text-align: center;
+    }
+    .footer-note code {
+      background: var(--panel-2); padding: 1px 5px; border-radius: 4px;
+      border: 1px solid var(--border);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Semantic Basis Vectors</h1>
+      <div class="header-tools">
+        <div class="layout-toggle" role="tablist" aria-label="Layout">
+          <button type="button" data-layout="phone">phone</button>
+          <button type="button" data-layout="desktop">desktop</button>
+        </div>
+        <div class="model-picker">
+          <label class="inline">model<select id="model-select"></select></label>
+          <button type="button" id="load-model">Load</button>
+          <span id="model-status" class="model-status" title="model state"></span>
+        </div>
+      </div>
+    </header>
+
+    <section id="model-loader" class="model-loader hidden">
+      <div class="loader-text">First load downloads model weights (cached afterward — subsequent loads are instant and offline).</div>
+      <div class="loader-bar"><div id="loader-bar-fill" class="loader-bar-fill"></div></div>
+      <div id="loader-detail" class="loader-detail">starting…</div>
+    </section>
+
+    <div class="grid">
+      <section class="col col-left">
+        <label class="field">
+          <span class="label">Domain</span>
+          <textarea id="domain" rows="3" placeholder="what space are these vectors spanning?"></textarea>
+        </label>
+        <label class="field">
+          <span class="label">Context</span>
+          <textarea id="avoid" rows="3" placeholder="extra constraints, notes, or things to steer away from"></textarea>
+        </label>
+        <div class="controls">
+          <label class="inline">count<input type="number" id="n-candidates" min="1" max="6" value="3" /></label>
+          <label class="inline">temp<input type="number" id="temperature" min="0" max="1.5" step="0.05" value="0.85" /></label>
+          <button type="button" id="generate" class="primary">Generate</button>
+        </div>
+        <div class="row actions-row">
+          <button type="button" id="save-build" class="ghost small">+ save build</button>
+          <button type="button" id="clear-all" class="ghost small">clear all</button>
+        </div>
+        <div class="examples">
+          presets:
+          <button type="button" class="link" data-example="edgy">edgy / wholesome / based</button>
+          <button type="button" class="link" data-example="organism">predator / prey / pet / parasite</button>
+          <button type="button" class="link" data-example="acquisition">farming / scouting / possession / addiction</button>
+        </div>
+        <div class="examples saved-row hidden" id="saved-row">
+          saved:
+          <span id="saved-buttons" class="saved-buttons"></span>
+          <select id="saved-dropdown" class="saved-dropdown hidden"><option value="">more…</option></select>
+        </div>
+      </section>
+
+      <section class="col col-right">
+        <div class="field">
+          <div class="basis-header">
+            <span class="label">Basis</span>
+            <div class="row" style="gap:6px">
+              <button type="button" id="empty-poles" class="ghost small" title="clear all opposites; chips with only an opposite are removed">empty poles</button>
+              <button type="button" id="tag-opposites" class="ghost small">↔ fill poles</button>
+            </div>
+          </div>
+          <div class="row pair-row">
+            <input type="text" id="term-input" placeholder="term" />
+            <span class="pair-sep">↔</span>
+            <input type="text" id="opposite-input" placeholder="opposite" />
+            <button type="button" id="add-existing" class="ghost">+</button>
+          </div>
+          <ul id="existing-list" class="chip-list"></ul>
+        </div>
+      </section>
+    </div>
+
+    <section id="status" class="status hidden"></section>
+
+    <section class="results-wrap">
+      <div class="results-label hidden" id="results-label">Recommendations</div>
+      <div id="results" class="results"></div>
+    </section>
+
+    <hr class="section-divider" />
+
+    <section class="project-wrap">
+      <div class="results-label">Map a term onto the basis</div>
+      <div class="row project-row">
+        <input type="text" id="project-input" placeholder='e.g. "Vibrant"' />
+        <button type="button" id="project-btn" class="ghost">Map</button>
+      </div>
+      <div id="projection-results" class="projection-results"></div>
+    </section>
+
+    <details class="prompt-debug">
+      <summary>last prompt</summary>
+      <pre id="last-prompt">(none yet)</pre>
+    </details>
+
+    <div class="footer-note">
+      runs entirely in your browser via WebGPU · weights cached in IndexedDB · no server, no telemetry
+    </div>
+  </main>
+
+  <script type="module">
+    import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm";
+
+    // ---------- Models ----------
+    const MODELS = [
+      { id: "Llama-3.2-1B-Instruct-q4f16_1-MLC",      label: "Llama 3.2 1B   · ~700 MB · fastest" },
+      { id: "gemma-2-2b-it-q4f16_1-MLC",              label: "Gemma 2 2B     · ~1.5 GB · default" },
+      { id: "Llama-3.2-3B-Instruct-q4f16_1-MLC",      label: "Llama 3.2 3B   · ~2 GB   · solid" },
+      { id: "Phi-3.5-mini-instruct-q4f16_1-MLC",      label: "Phi 3.5 mini   · ~2.4 GB · sharp reasoning" },
+      { id: "Hermes-2-Pro-Mistral-7B-q4f16_1-MLC",    label: "Hermes 2 Mistral 7B · ~4.5 GB · 6 GB+ VRAM" },
+      { id: "Llama-3.1-8B-Instruct-q4f16_1-MLC",      label: "Llama 3.1 8B   · ~5 GB   · 6 GB+ VRAM" },
+      { id: "Hermes-3-Llama-3.1-8B-q4f16_1-MLC",      label: "Hermes 3 Llama 8B · ~5 GB   · 6 GB+ VRAM, best quality" },
+    ];
+    const DEFAULT_MODEL = "gemma-2-2b-it-q4f16_1-MLC";
+    const MODEL_KEY = "basis.model";
+    const BUILDS_KEY = "basis.builds";
+    const LAYOUT_KEY = "basis.layout";
+
+    let engine = null;
+    let currentModel = null;
+    let loading = false;
+
+    // ---------- Prompts ----------
+    const SYSTEM_PROMPT = `You are an expert in conceptual taxonomy and semantic-space design.
+
+A "basis" is a small set of terms that span an abstract conceptual space. Each term is qualitatively distinct from the others — orthogonal in concept-space, not synonyms or subcategories.
+
+Examples of well-formed bases:
+- Cultural attitudes: Edgy, Wholesome, Based
+- Organism relationships: Predator, Prey, Pet, Parasite
+- Resource acquisition: Farming, Scouting, Possession, Addiction
+
+A strong new vector is conceptually distinct from every existing one, fits the domain, opens new coverage, and is short and punchy. If a Context note is given, follow its guidance.
+
+OUTPUT FORMAT — strict NDJSON:
+- One JSON object per line.
+- Each object: {"term": "...", "rationale": "..."}
+- "rationale" is a single phrase ≤ 14 words.
+- No markdown fences, no commentary, no blank lines.
+- Stop after the requested number of candidates.`;
+
+    const POLE_SYSTEM_PROMPT = `You name conceptual opposites.
+
+Each input names one pole of a conceptual axis. Your job is to name the missing pole — the contrary direction in concept-space, not a logical negation.
+
+Examples (pole -> missing pole):
+- Predator -> Sanctuary
+- Wholesome -> Edgy
+- Foraging -> Farming
+- Anxious -> Steady
+
+OUTPUT FORMAT — strict NDJSON:
+- One JSON object per line, in input order.
+- Each object: {"filled": "..."}
+- "filled" is a single short word or short phrase (≤ 3 words).
+- No markdown fences, no commentary.`;
+
+    const PROJECT_SYSTEM_PROMPT = `You score where a target concept lies along a conceptual axis.
+
+Each axis has two poles. Output a single decimal in [-1, 1]:
+  +1.0  strongly resembles the FIRST pole (the "term")
+   0.0  neutral / does not load on this axis
+  -1.0  strongly resembles the SECOND pole (the "opposite")
+
+A pole written as ___ is unnamed; treat it as the conceptual contrary of the named pole.
+
+Use the full range — give 0.0 only when truly neutral.
+
+OUTPUT FORMAT — strict NDJSON:
+- One JSON object per line, in input order.
+- Each object: {"score": <number>, "rationale": "..."}
+- "rationale" ≤ 12 words.
+- No markdown fences.`;
+
+    // ---------- Examples ----------
+    const EXAMPLES = {
+      edgy: {
+        domain: "cultural attitudes / aesthetics",
+        context: "single-word, vibe-coded cultural register",
+        pairs: [
+          { term: "Edgy", opposite: "Basic" },
+          { term: "Wholesome", opposite: "Depraved" },
+          { term: "Based", opposite: "Cringe" },
+        ],
+      },
+      organism: {
+        domain: "relationships between organisms",
+        context: "single-word ecological role; not a species",
+        pairs: [
+          { term: "Predator" }, { term: "Prey" }, { term: "Pet" }, { term: "Parasite" },
+        ].map((p) => ({ term: p.term, opposite: "" })),
+      },
+      acquisition: {
+        domain: "patterns of resource acquisition or engagement",
+        context: "behavioral pattern, not a specific resource",
+        pairs: [
+          { term: "Farming" }, { term: "Scouting" }, { term: "Possession" }, { term: "Addiction" },
+        ].map((p) => ({ term: p.term, opposite: "" })),
+      },
+    };
+
+    const CHIP_PALETTE = [
+      { bg: "#e0584c", border: "#f5897e" },
+      { bg: "#e69138", border: "#f5b773" },
+      { bg: "#c9a227", border: "#e6c651" },
+      { bg: "#4ea554", border: "#7fc585" },
+      { bg: "#2fa6a3", border: "#63c5c2" },
+      { bg: "#4a7dd1", border: "#7fa3e0" },
+      { bg: "#7d5cd1", border: "#a88de0" },
+      { bg: "#c456a8", border: "#dd83c5" },
+    ];
+
+    // ---------- DOM ----------
+    const $ = (id) => document.getElementById(id);
+    const existingList = $("existing-list");
+    const termInput = $("term-input");
+    const oppositeInput = $("opposite-input");
+    const addExistingBtn = $("add-existing");
+    const tagOppositesBtn = $("tag-opposites");
+    const generateBtn = $("generate");
+    const domainEl = $("domain");
+    const avoidEl = $("avoid");
+    const nCandidatesEl = $("n-candidates");
+    const temperatureEl = $("temperature");
+    const modelSelect = $("model-select");
+    const modelStatusEl = $("model-status");
+    const loadModelBtn = $("load-model");
+    const modelLoaderEl = $("model-loader");
+    const loaderBarFill = $("loader-bar-fill");
+    const loaderDetailEl = $("loader-detail");
+    const statusEl = $("status");
+    const resultsEl = $("results");
+    const resultsLabelEl = $("results-label");
+    const lastPromptEl = $("last-prompt");
+    const saveBuildBtn = $("save-build");
+    const clearAllBtn = $("clear-all");
+    const savedRowEl = $("saved-row");
+    const savedButtonsEl = $("saved-buttons");
+    const savedDropdownEl = $("saved-dropdown");
+    const projectInput = $("project-input");
+    const projectBtn = $("project-btn");
+    const projectionResultsEl = $("projection-results");
+
+    // ---------- Helpers ----------
+    function paletteFor(i) { return CHIP_PALETTE[i % CHIP_PALETTE.length]; }
+    function chips() { return Array.from(existingList.querySelectorAll(".chip")); }
+    function chipPair(li) {
+      return {
+        term: (li.dataset.term || "").trim(),
+        opposite: (li.dataset.opposite || "").trim(),
+      };
+    }
+    function getPairs() {
+      return chips().map(chipPair).filter((p) => p.term || p.opposite);
+    }
+    function recolorChips() {
+      chips().forEach((li, i) => {
+        const { bg, border } = paletteFor(i);
+        li.style.setProperty("--chip-bg", bg);
+        li.style.setProperty("--chip-border", border);
+        li.style.setProperty("--chip-text", "#fff");
+      });
+    }
+    function pairExists(term, opposite) {
+      const t = (term || "").toLowerCase(), o = (opposite || "").toLowerCase();
+      return chips().some((li) => {
+        const p = chipPair(li);
+        return p.term.toLowerCase() === t && p.opposite.toLowerCase() === o;
+      });
+    }
+    function setPoleClass(span) {
+      if ((span.textContent || "").trim() === "") span.classList.add("empty");
+      else span.classList.remove("empty");
+    }
+    function attachPoleEditing(span, li, side) {
+      setPoleClass(span);
+      span.addEventListener("focus", () => { if (span.classList.contains("empty")) span.textContent = ""; });
+      span.addEventListener("input", () => setPoleClass(span));
+      span.addEventListener("blur", () => {
+        const value = (span.textContent || "").trim();
+        li.dataset[side] = value;
+        span.textContent = value;
+        setPoleClass(span);
+        const p = chipPair(li);
+        if (!p.term && !p.opposite) { li.remove(); recolorChips(); }
+      });
+      span.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); span.blur(); }
+      });
+      span.addEventListener("paste", (e) => {
+        e.preventDefault();
+        const text = (e.clipboardData || window.clipboardData).getData("text");
+        document.execCommand("insertText", false, text.replace(/\s+/g, " ").trim());
+      });
+    }
+    function renderChip(li) {
+      const term = li.dataset.term || "";
+      const opposite = li.dataset.opposite || "";
+      li.innerHTML = `
+        <span class="pole term" contenteditable="true" data-placeholder="+ term"></span>
+        <span class="pole-sep">↔</span>
+        <span class="pole opposite" contenteditable="true" data-placeholder="+ opposite"></span>
+        <button type="button" aria-label="remove" title="remove">×</button>`;
+      const t = li.querySelector(".pole.term"), o = li.querySelector(".pole.opposite");
+      t.textContent = term; o.textContent = opposite;
+      attachPoleEditing(t, li, "term");
+      attachPoleEditing(o, li, "opposite");
+      li.querySelector("button").addEventListener("click", () => { li.remove(); recolorChips(); });
+    }
+    function addPair(term, opposite) {
+      const t = (term || "").trim(), o = (opposite || "").trim();
+      if (!t && !o) return null;
+      if (pairExists(t, o)) return null;
+      const li = document.createElement("li");
+      li.className = "chip";
+      li.dataset.term = t; li.dataset.opposite = o;
+      renderChip(li);
+      existingList.appendChild(li);
+      recolorChips();
+      return li;
+    }
+    function clearChips() { existingList.innerHTML = ""; }
+
+    function setStatus(text, kind) {
+      if (!text) { statusEl.classList.add("hidden"); statusEl.textContent = ""; return; }
+      statusEl.classList.remove("hidden", "error", "loading");
+      if (kind) statusEl.classList.add(kind);
+      statusEl.textContent = text;
+    }
+    function setModelStatus(state) {
+      modelStatusEl.classList.remove("warming", "ready", "error");
+      if (state) modelStatusEl.classList.add(state);
+      modelStatusEl.title =
+        state === "warming" ? "loading…" :
+        state === "ready"   ? "model ready" :
+        state === "error"   ? "model unavailable" : "";
+    }
+
+    function strip_fence(line) {
+      line = line.trim();
+      for (const p of ["```json", "```ndjson", "```"]) if (line.startsWith(p)) line = line.slice(p.length).trim();
+      if (line.endsWith("```")) line = line.slice(0, -3).trim();
+      return line;
+    }
+
+    // ---------- WebGPU detection ----------
+    function hasWebGPU() { return typeof navigator !== "undefined" && !!navigator.gpu; }
+
+    // ---------- Engine ----------
+    function buildModelOptions() {
+      modelSelect.innerHTML = "";
+      for (const m of MODELS) {
+        const opt = document.createElement("option");
+        opt.value = m.id; opt.textContent = m.label;
+        modelSelect.appendChild(opt);
+      }
+      const stored = localStorage.getItem(MODEL_KEY);
+      modelSelect.value = stored && MODELS.some((m) => m.id === stored) ? stored : DEFAULT_MODEL;
+    }
+    modelSelect.addEventListener("change", () => {
+      localStorage.setItem(MODEL_KEY, modelSelect.value);
+      if (engine && modelSelect.value !== currentModel) {
+        setModelStatus("warming");
+        loadModelBtn.textContent = "Reload";
+      }
+    });
+
+    async function loadModel() {
+      if (loading) return;
+      if (!hasWebGPU()) {
+        setStatus("WebGPU is not available in this browser/context. Try Chrome 113+ on desktop or Android, Safari 18+ on iOS, or open this page outside any iframe.", "error");
+        setModelStatus("error");
+        return;
+      }
+      loading = true;
+      const id = modelSelect.value;
+      setModelStatus("warming");
+      modelLoaderEl.classList.remove("hidden");
+      loaderBarFill.style.width = "0%";
+      loaderDetailEl.textContent = "starting…";
+      generateBtn.disabled = true;
+      tagOppositesBtn.disabled = true;
+      projectBtn.disabled = true;
+      try {
+        engine = await CreateMLCEngine(id, {
+          initProgressCallback: (report) => {
+            const pct = Math.round((report.progress || 0) * 100);
+            loaderBarFill.style.width = `${pct}%`;
+            loaderDetailEl.textContent = report.text || `${pct}%`;
+          },
+        });
+        currentModel = id;
+        setModelStatus("ready");
+        modelLoaderEl.classList.add("hidden");
+        loadModelBtn.textContent = "Reload";
+        setStatus(`Model loaded: ${id}`, "loading");
+        setTimeout(() => { if (statusEl.textContent.startsWith("Model loaded")) setStatus(""); }, 1800);
+      } catch (err) {
+        console.error(err);
+        setStatus(`Failed to load model: ${err.message || err}`, "error");
+        setModelStatus("error");
+        modelLoaderEl.classList.add("hidden");
+      } finally {
+        loading = false;
+        generateBtn.disabled = false;
+        tagOppositesBtn.disabled = false;
+        projectBtn.disabled = false;
+      }
+    }
+    loadModelBtn.addEventListener("click", loadModel);
+
+    async function* streamChat(systemPrompt, userPrompt, opts = {}) {
+      if (!engine) throw new Error("Model not loaded — click Load.");
+      const stream = await engine.chat.completions.create({
+        messages: [
+          { role: "system", content: systemPrompt },
+          { role: "user", content: userPrompt },
+        ],
+        temperature: opts.temperature ?? 0.85,
+        stream: true,
+        max_tokens: opts.maxTokens ?? 512,
+      });
+      for await (const chunk of stream) {
+        const delta = chunk.choices?.[0]?.delta?.content;
+        if (delta) yield delta;
+      }
+    }
+    async function chat(systemPrompt, userPrompt, opts = {}) {
+      let out = "";
+      for await (const t of streamChat(systemPrompt, userPrompt, opts)) out += t;
+      return out;
+    }
+
+    // ---------- Prompt builders ----------
+    function formatPair(term, opposite) {
+      const t = (term || "").trim(), o = (opposite || "").trim();
+      if (t && o) return `${t} ↔ ${o}`;
+      if (t) return t;
+      if (o) return `___ ↔ ${o}`;
+      return "";
+    }
+    function buildGenerateUserPrompt(domain, existing, context, n) {
+      domain = (domain || "").trim();
+      context = (context || "").trim();
+      const parts = [];
+      const lines = (existing || []).map((p) => formatPair(p.term, p.opposite)).filter(Boolean);
+      if (domain) parts.push(`Domain: ${domain}`);
+      if (lines.length) parts.push("Existing axes (each line is one axis, with one or both poles named; ___ marks an unnamed pole):\n- " + lines.join("\n- "));
+      if (context) parts.push(`Context: ${context}`);
+      const has = lines.length > 0;
+      let instruction;
+      if (!has && !domain) instruction = `Pick an interesting domain that admits a clean orthogonal basis. Propose ${n} basis vectors. Name the domain in each rationale.`;
+      else if (!has) instruction = `Propose ${n} basis vectors that begin a clean orthogonal basis for this domain.`;
+      else if (!domain) instruction = `Infer the domain, then propose ${n} additional basis vectors that extend the existing basis along new directions.`;
+      else instruction = `Propose ${n} additional basis vectors that extend the existing basis along new directions.`;
+      parts.push(instruction);
+      return parts.join("\n\n");
+    }
+
+    // ---------- Generate ----------
+    function appendCandidate(c) {
+      if (resultsLabelEl.classList.contains("hidden")) resultsLabelEl.classList.remove("hidden");
+      const card = document.createElement("article");
+      card.className = "candidate";
+      const term = document.createElement("div");
+      term.className = "candidate-term"; term.textContent = c.term;
+      card.appendChild(term);
+      if (c.rationale) {
+        const r = document.createElement("div");
+        r.className = "candidate-rationale"; r.textContent = c.rationale;
+        card.appendChild(r);
+      }
+      const actions = document.createElement("div");
+      actions.className = "candidate-actions";
+      const addBtn = document.createElement("button");
+      addBtn.type = "button"; addBtn.textContent = "+ add to basis";
+      addBtn.addEventListener("click", () => {
+        addPair(c.term, "");
+        addBtn.disabled = true; addBtn.textContent = "added";
+      });
+      actions.appendChild(addBtn);
+      card.appendChild(actions);
+      resultsEl.appendChild(card);
+    }
+    async function generate() {
+      if (!engine) { setStatus("Click Load first to download the model.", "error"); return; }
+      if (document.activeElement?.classList?.contains("pole")) document.activeElement.blur();
+
+      const n = Math.max(1, Math.min(6, Number(nCandidatesEl.value) || 3));
+      const temperature = Math.max(0, Math.min(1.5, Number(temperatureEl.value) || 0.85));
+      const userPrompt = buildGenerateUserPrompt(domainEl.value, getPairs(), avoidEl.value, n);
+      lastPromptEl.textContent = userPrompt;
+
+      generateBtn.disabled = true;
+      setStatus(`Streaming from ${currentModel}…`, "loading");
+      resultsEl.innerHTML = "";
+      resultsLabelEl.classList.add("hidden");
+
+      let buffer = "", emitted = 0;
+      try {
+        for await (const token of streamChat(SYSTEM_PROMPT, userPrompt, { temperature, maxTokens: 600 })) {
+          buffer += token;
+          let nl;
+          while ((nl = buffer.indexOf("\n")) >= 0) {
+            const line = strip_fence(buffer.slice(0, nl));
+            buffer = buffer.slice(nl + 1);
+            if (!line) continue;
+            try {
+              const obj = JSON.parse(line);
+              if (obj && typeof obj === "object" && obj.term) {
+                emitted++;
+                appendCandidate({ term: String(obj.term).trim(), rationale: String(obj.rationale || "").trim() });
+                setStatus(`Got ${emitted}…`, "loading");
+                if (emitted >= n) { setStatus(""); return; }
+              }
+            } catch {}
+          }
+        }
+        const tail = strip_fence(buffer);
+        if (tail) {
+          try {
+            const obj = JSON.parse(tail);
+            if (obj && obj.term) {
+              emitted++;
+              appendCandidate({ term: String(obj.term).trim(), rationale: String(obj.rationale || "").trim() });
+            }
+          } catch {}
+        }
+        setStatus(emitted === 0 ? "No candidates returned. Try again or raise temperature." : "", emitted === 0 ? "error" : null);
+      } catch (err) {
+        setStatus(`Error: ${err.message || err}`, "error");
+      } finally {
+        generateBtn.disabled = false;
+      }
+    }
+    generateBtn.addEventListener("click", generate);
+
+    // ---------- Fill poles ----------
+    async function fillPoles() {
+      if (!engine) { setStatus("Click Load first to download the model.", "error"); return; }
+      if (document.activeElement?.classList?.contains("pole")) document.activeElement.blur();
+
+      const all = chips();
+      const indexed = all.map((li, i) => ({ li, i, pair: chipPair(li) }));
+      const needs = indexed.filter(({ pair }) => (pair.term && !pair.opposite) || (!pair.term && pair.opposite));
+      if (!needs.length) { setStatus("Nothing to fill — every chip has both poles (or both empty).", "error"); return; }
+
+      const items = needs.map((n) => n.pair.term ? { side: "term", val: n.pair.term } : { side: "opposite", val: n.pair.opposite });
+      const lines = items.map((it, k) => it.side === "term"
+        ? `${k+1}. given_term: ${it.val}  (need: opposite)`
+        : `${k+1}. given_opposite: ${it.val}  (need: term)`);
+      const domainLine = domainEl.value.trim() ? `Domain: ${domainEl.value.trim()}\n\n` : "";
+      const userPrompt = `${domainLine}Items in order:\n${lines.join("\n")}\n\nFor each item, return the missing pole. Output exactly ${items.length} NDJSON lines, in order, each {"filled": "..."}.`;
+
+      tagOppositesBtn.disabled = true;
+      setStatus("Filling missing poles…", "loading");
+      try {
+        const content = await chat(POLE_SYSTEM_PROMPT, userPrompt, { temperature: 0.4, maxTokens: 256 });
+        const parsed = [];
+        for (const raw of content.split("\n")) {
+          const line = strip_fence(raw);
+          if (!line) continue;
+          try {
+            const obj = JSON.parse(line);
+            if (obj && obj.filled) parsed.push(String(obj.filled).trim());
+          } catch {}
+        }
+        for (let k = 0; k < needs.length && k < parsed.length; k++) {
+          const { li } = needs[k];
+          const targetSide = items[k].side === "term" ? "opposite" : "term";
+          li.dataset[targetSide] = parsed[k];
+          renderChip(li);
+        }
+        recolorChips();
+        setStatus("");
+      } catch (err) {
+        setStatus(`Error: ${err.message || err}`, "error");
+      } finally {
+        tagOppositesBtn.disabled = false;
+      }
+    }
+    tagOppositesBtn.addEventListener("click", fillPoles);
+
+    // ---------- Empty poles ----------
+    function emptyPoles() {
+      if (document.activeElement?.classList?.contains("pole")) document.activeElement.blur();
+      for (const li of Array.from(chips())) {
+        li.dataset.opposite = "";
+        if (!li.dataset.term) li.remove();
+        else renderChip(li);
+      }
+      recolorChips();
+    }
+    document.getElementById("empty-poles").addEventListener("click", emptyPoles);
+
+    // ---------- Layout toggle ----------
+    function applyLayout(mode) {
+      const m = mode === "desktop" ? "desktop" : "phone";
+      document.body.dataset.layout = m;
+      for (const btn of document.querySelectorAll(".layout-toggle button")) {
+        btn.classList.toggle("active", btn.dataset.layout === m);
+      }
+      localStorage.setItem(LAYOUT_KEY, m);
+    }
+    for (const btn of document.querySelectorAll(".layout-toggle button")) {
+      btn.addEventListener("click", () => applyLayout(btn.dataset.layout));
+    }
+    applyLayout(localStorage.getItem(LAYOUT_KEY) || "phone");
+
+    // ---------- Project ----------
+    function renderProjection(projections) {
+      projectionResultsEl.innerHTML = "";
+      for (const p of projections) {
+        const row = document.createElement("div");
+        row.className = "axis-row";
+        const label = document.createElement("div");
+        label.className = "axis-label";
+        label.innerHTML = `<span class="pole-l"></span><span class="axis-arrow">↔</span><span class="pole-r"></span>`;
+        label.querySelector(".pole-l").textContent = p.term || "___";
+        label.querySelector(".pole-r").textContent = p.opposite || "___";
+        const track = document.createElement("div");
+        track.className = "axis-track";
+        track.innerHTML = `<div class="axis-track-line"></div><div class="axis-track-mid"></div><div class="axis-marker"></div>`;
+        track.querySelector(".axis-marker").style.left = `${((1 - p.score) / 2) * 100}%`;
+        const score = document.createElement("div");
+        score.className = "axis-score";
+        if (p.score > 0.05) score.classList.add("pos");
+        else if (p.score < -0.05) score.classList.add("neg");
+        else score.classList.add("zero");
+        score.textContent = p.score >= 0 ? `+${p.score.toFixed(2)}` : p.score.toFixed(2);
+        const rationale = document.createElement("div");
+        rationale.className = "axis-rationale"; rationale.textContent = p.rationale || "";
+        row.appendChild(label); row.appendChild(track); row.appendChild(score); row.appendChild(rationale);
+        projectionResultsEl.appendChild(row);
+      }
+    }
+    async function projectTerm() {
+      if (!engine) { setStatus("Click Load first to download the model.", "error"); return; }
+      if (document.activeElement?.classList?.contains("pole")) document.activeElement.blur();
+      const target = (projectInput.value || "").trim();
+      if (!target) { setStatus("Enter a term to map.", "error"); return; }
+      const pairs = getPairs();
+      if (!pairs.length) { setStatus("Add some basis vectors first.", "error"); return; }
+
+      const axes = pairs.map((p, i) => ({ idx: i, term: p.term, opposite: p.opposite }));
+      const axisLines = axes.map((a, k) => `${k+1}. ${a.term || "___"} ↔ ${a.opposite || "___"}`);
+      const domainLine = domainEl.value.trim() ? `Domain: ${domainEl.value.trim()}\n\n` : "";
+      const userPrompt = `Target: "${target}"\n\n${domainLine}Axes (each line is one axis; score +1 toward the FIRST pole (term), -1 toward the SECOND pole (opposite)):\n${axisLines.join("\n")}\n\nReturn exactly ${axes.length} NDJSON lines, in order, each {"score": <number in [-1, 1]>, "rationale": "..."}.`;
+
+      projectBtn.disabled = true;
+      setStatus(`Mapping "${target}" onto ${axes.length} ${axes.length === 1 ? "axis" : "axes"}…`, "loading");
+      projectionResultsEl.innerHTML = "";
+      try {
+        const content = await chat(PROJECT_SYSTEM_PROMPT, userPrompt, { temperature: 0.3, maxTokens: 384 });
+        const parsed = [];
+        for (const raw of content.split("\n")) {
+          const line = strip_fence(raw);
+          if (!line) continue;
+          try {
+            const obj = JSON.parse(line);
+            if (obj && typeof obj === "object" && obj.score !== undefined) {
+              const s = Math.max(-1, Math.min(1, Number(obj.score)));
+              if (Number.isFinite(s)) parsed.push({ score: s, rationale: String(obj.rationale || "").trim() });
+            }
+          } catch {}
+        }
+        const projections = axes.slice(0, parsed.length).map((a, k) => ({
+          term: a.term, opposite: a.opposite, score: parsed[k].score, rationale: parsed[k].rationale,
+        }));
+        renderProjection(projections);
+        setStatus("");
+      } catch (err) {
+        setStatus(`Error: ${err.message || err}`, "error");
+      } finally {
+        projectBtn.disabled = false;
+      }
+    }
+    projectBtn.addEventListener("click", projectTerm);
+    projectInput.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); projectTerm(); } });
+
+    // ---------- Add chip / examples / saved builds / clear ----------
+    addExistingBtn.addEventListener("click", () => {
+      addPair(termInput.value, oppositeInput.value);
+      termInput.value = ""; oppositeInput.value = ""; termInput.focus();
+    });
+    function pairInputEnter(e) {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        addPair(termInput.value, oppositeInput.value);
+        termInput.value = ""; oppositeInput.value = ""; termInput.focus();
+      }
+    }
+    termInput.addEventListener("keydown", pairInputEnter);
+    oppositeInput.addEventListener("keydown", pairInputEnter);
+
+    function applyBuild(b) {
+      domainEl.value = b.domain || "";
+      avoidEl.value = b.context || "";
+      clearChips();
+      for (const p of (b.pairs || [])) addPair(p.term || "", p.opposite || "");
+    }
+    document.querySelectorAll("button.link[data-example]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const ex = EXAMPLES[btn.dataset.example];
+        if (ex) applyBuild(ex);
+      });
+    });
+
+    function loadBuilds() { try { return JSON.parse(localStorage.getItem(BUILDS_KEY) || "[]"); } catch { return []; } }
+    function persistBuilds(arr) { localStorage.setItem(BUILDS_KEY, JSON.stringify(arr)); }
+    function findBuild(id) { return loadBuilds().find((b) => b.id === id); }
+    function renderSavedBuilds() {
+      const builds = loadBuilds();
+      savedButtonsEl.innerHTML = "";
+      if (!builds.length) { savedRowEl.classList.add("hidden"); return; }
+      savedRowEl.classList.remove("hidden");
+      const visible = builds.slice(0, 3), overflow = builds.slice(3);
+      for (const b of visible) {
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "link"; btn.textContent = b.name;
+        btn.title = `Saved ${new Date(b.savedAt).toLocaleString()}`;
+        btn.addEventListener("click", () => applyBuild(b));
+        savedButtonsEl.appendChild(btn);
+      }
+      if (overflow.length) {
+        savedDropdownEl.innerHTML = '<option value="">more…</option>';
+        for (const b of overflow) {
+          const opt = document.createElement("option");
+          opt.value = b.id; opt.textContent = b.name;
+          savedDropdownEl.appendChild(opt);
+        }
+        savedDropdownEl.classList.remove("hidden");
+      } else {
+        savedDropdownEl.classList.add("hidden");
+      }
+    }
+    savedDropdownEl.addEventListener("change", () => {
+      const id = savedDropdownEl.value;
+      if (!id) return;
+      const b = findBuild(id);
+      savedDropdownEl.value = "";
+      if (b) applyBuild(b);
+    });
+    saveBuildBtn.addEventListener("click", () => {
+      if (document.activeElement?.classList?.contains("pole")) document.activeElement.blur();
+      const pairs = getPairs();
+      const domain = domainEl.value.trim();
+      const context = avoidEl.value.trim();
+      if (!pairs.length && !domain && !context) {
+        setStatus("Nothing to save — fill domain, context, or basis first.", "error"); return;
+      }
+      const fallback = (pairs[0] && (pairs[0].term || pairs[0].opposite)) || domain || "Build";
+      const input = window.prompt("Name this build:", fallback);
+      if (input === null) return;
+      const name = input.trim() || fallback;
+      const id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+      const builds = loadBuilds();
+      builds.unshift({ id, name, domain, context, pairs, savedAt: Date.now() });
+      persistBuilds(builds);
+      renderSavedBuilds();
+      setStatus(`Saved "${name}".`, "loading");
+      setTimeout(() => { if (statusEl.textContent.startsWith("Saved")) setStatus(""); }, 1800);
+    });
+    clearAllBtn.addEventListener("click", () => {
+      domainEl.value = ""; avoidEl.value = "";
+      clearChips();
+      resultsEl.innerHTML = ""; resultsLabelEl.classList.add("hidden");
+      projectionResultsEl.innerHTML = "";
+      projectInput.value = "";
+      lastPromptEl.textContent = "(none yet)";
+      setStatus("");
+    });
+
+    // ---------- Init ----------
+    buildModelOptions();
+    renderSavedBuilds();
+    if (!hasWebGPU()) {
+      setStatus("WebGPU is not available here. Try Chrome 113+ on desktop or Android, Safari 18+ on iOS, or open this page outside any iframe.", "error");
+      setModelStatus("error");
+      loadModelBtn.disabled = true;
+    }
+  </script>
+</body>
+</html>
